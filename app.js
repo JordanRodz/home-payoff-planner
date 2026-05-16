@@ -1339,6 +1339,165 @@ function wireRefiEvents() {
   });
 }
 
+function renderRefiOutputs() {
+  const container = qs('#refi-outputs');
+  const chartCard = qs('#refi-chart-card');
+  if (!container) return;
+
+  const result = calcRefi(state.refi);
+
+  if (!result) {
+    container.innerHTML = '<div class="payoff-no-data" style="margin:24px 0">Enter current loan details and new rate above.</div>';
+    if (chartCard) chartCard.hidden = true;
+    if (refiChart) { refiChart.destroy(); refiChart = null; }
+    return;
+  }
+
+  if (result.error) {
+    const msgs = {
+      rate_not_lower: 'New rate must be lower than the current rate.',
+      no_savings:     'New loan does not reduce the monthly payment.',
+    };
+    container.innerHTML = `
+      <div class="refi-breakeven-card error">
+        <div class="refi-breakeven-label">Cannot Calculate</div>
+        <div class="refi-breakeven-value" style="font-size:1rem">${msgs[result.error] || 'Check your inputs.'}</div>
+      </div>`;
+    if (chartCard) chartCard.hidden = true;
+    if (refiChart) { refiChart.destroy(); refiChart = null; }
+    return;
+  }
+
+  let breakevenHTML;
+  if (result.breakEvenMonths === 0) {
+    breakevenHTML = `
+      <div class="refi-breakeven-card immediate">
+        <div class="refi-breakeven-label">Break-Even</div>
+        <div class="refi-breakeven-value">Immediate</div>
+        <div class="refi-breakeven-sub">No closing costs — savings start right away</div>
+      </div>`;
+  } else {
+    const beYrs = Math.floor(result.breakEvenMonths / 12);
+    const beMos = result.breakEvenMonths % 12;
+    const beStr = beYrs > 0
+      ? `${beYrs}yr ${beMos > 0 ? beMos + 'mo' : ''}`.trim()
+      : `${beMos}mo`;
+    breakevenHTML = `
+      <div class="refi-breakeven-card">
+        <div class="refi-breakeven-label">Break-Even</div>
+        <div class="refi-breakeven-value">${beStr} &mdash; ${fmtDate(result.breakEvenDate.year, result.breakEvenDate.month)}</div>
+        <div class="refi-breakeven-sub">Monthly savings: ${fmt$(result.monthlySavings)}/mo</div>
+      </div>`;
+  }
+
+  const rows = [
+    ['Monthly P&amp;I',    fmt$(result.currentPI),           fmt$(result.newPI)],
+    ['Total Interest', fmt$(result.currentInterest),      fmt$(result.newInterest)],
+    ['Payoff Date',    fmtDate(result.currentPayoffDate.year, result.currentPayoffDate.month),
+                       fmtDate(result.newPayoffDate.year, result.newPayoffDate.month)],
+    ['Lifetime Cost',  fmt$(result.currentLifetimeCost),  fmt$(result.newLifetimeCost), true],
+  ];
+  const tableRows = rows.map(([label, cur, nw, hi]) =>
+    `<tr${hi ? ' class="highlight"' : ''}><td>${label}</td><td>${cur}</td><td>${nw}</td></tr>`
+  ).join('');
+
+  const netClass = result.netSavings >= 0 ? 'positive' : 'negative';
+  const netLabel = result.netSavings >= 0
+    ? `Refinancing saves ${fmt$(result.netSavings)} over the life of the loan (after closing costs)`
+    : `Refinancing costs ${fmt$(Math.abs(result.netSavings))} more over the life of the loan`;
+
+  container.innerHTML = `
+    ${breakevenHTML}
+    <div class="card" style="margin-bottom:16px">
+      <table class="refi-compare-table">
+        <thead><tr><th>Metric</th><th>Current Loan</th><th>New Loan</th></tr></thead>
+        <tbody>${tableRows}</tbody>
+      </table>
+      <div class="refi-net-savings ${netClass}">${netLabel}</div>
+    </div>`;
+
+  if (chartCard) chartCard.hidden = false;
+  renderRefiChart(result);
+}
+
+function renderRefiChart(result) {
+  const canvas = qs('#refi-chart');
+  if (!canvas) return;
+  if (refiChart) { refiChart.destroy(); refiChart = null; }
+  if (!result || result.error) return;
+
+  const maxM  = result.chartMonths;
+  const step  = Math.max(1, Math.floor(maxM / 60));
+  const labels = [], savings = [];
+
+  for (let i = 0; i < maxM; i += step) {
+    const total = CURRENT_MONTH + i;
+    const yr    = CURRENT_YEAR + Math.floor((total - 1) / 12);
+    const mo    = ((total - 1) % 12) + 1;
+    labels.push(fmtDate(yr, mo));
+    savings.push(result.cumulativeSavings[i] ?? 0);
+  }
+  if (savings[savings.length - 1] !== result.cumulativeSavings[maxM - 1]) {
+    const total = CURRENT_MONTH + maxM - 1;
+    const yr    = CURRENT_YEAR + Math.floor((total - 1) / 12);
+    const mo    = ((total - 1) % 12) + 1;
+    labels.push(fmtDate(yr, mo));
+    savings.push(result.cumulativeSavings[maxM - 1]);
+  }
+
+  const bePlugin = {
+    id: 'refiBreakEven',
+    afterDraw(chart) {
+      if (!result.breakEvenMonths) return;
+      const idx = Math.round(result.breakEvenMonths / step);
+      if (idx >= labels.length) return;
+      const x = chart.scales.x.getPixelForTick(idx);
+      const { top, bottom } = chart.chartArea;
+      const ctx = chart.ctx;
+      ctx.save();
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.lineTo(x, bottom);
+      ctx.stroke();
+      ctx.fillStyle = '#64748B';
+      ctx.font = '11px -apple-system, sans-serif';
+      ctx.fillText('Break-even', x + 4, top + 14);
+      ctx.restore();
+    },
+  };
+
+  const C = CONFIG.colors;
+  refiChart = new Chart(canvas, {
+    type: 'line',
+    data: { labels, datasets: [{
+      label: 'Cumulative Savings',
+      data: savings,
+      segment: { borderColor: ctx => ctx.p1.parsed.y >= 0 ? '#059669' : '#DC2626' },
+      backgroundColor: 'rgba(5,150,105,0.05)',
+      borderWidth: 2.5,
+      pointRadius: 0,
+      fill: true,
+      tension: 0.3,
+    }]},
+    plugins: [bePlugin],
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => `Cumulative savings: ${fmt$(ctx.raw)}` } },
+      },
+      scales: {
+        x: { ticks: { color: C.chartText, font: { size: 11 }, maxTicksLimit: 8 }, grid: { color: C.chartGrid } },
+        y: { ticks: { color: C.chartText, font: { size: 11 }, callback: v => '$' + (v >= 0 ? '' : '-') + Math.abs(v/1000).toFixed(0) + 'k' }, grid: { color: C.chartGrid } },
+      },
+    },
+  });
+}
+
 // ─── CSV export ───────────────────────────────────────────────
 function exportCSV() {
   const idx  = state.scenarioCount === 1 ? 0 : state.csvScenario;
