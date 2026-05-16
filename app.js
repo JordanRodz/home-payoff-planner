@@ -869,6 +869,91 @@ function renderPayoffChart() {
   });
 }
 
+// ─── Refi calculations ───────────────────────────────────────
+function calcRemainingBalanceAtToday(sc) {
+  const loan = calcLoanAmount(sc);
+  if (!loan || !sc.interestRate) return { balance: 0, remainingMonths: sc.loanTerm * 12 };
+
+  if (sc.startYear > CURRENT_YEAR || (sc.startYear === CURRENT_YEAR && sc.startMonth > CURRENT_MONTH)) {
+    return { balance: loan, remainingMonths: sc.loanTerm * 12 };
+  }
+
+  const { schedule } = calcAmortization(sc);
+  const entry = schedule.find(e => e.year === CURRENT_YEAR && e.month === CURRENT_MONTH);
+  if (!entry) return { balance: 0, remainingMonths: 0 };
+  const remainingMonths = schedule.length - entry.i;
+  return { balance: Math.round(entry.balance), remainingMonths };
+}
+
+function calcRefi(refi) {
+  const { currentBalance, currentTermMonths, currentRate, newRate, newTermYears, closingCosts } = refi;
+  const costs = closingCosts || 0;
+
+  if (!currentBalance || currentBalance <= 0) return null;
+  if (!currentRate || currentRate <= 0)       return null;
+  if (!newRate || newRate <= 0)               return null;
+  if (!newTermYears || newTermYears <= 0)     return null;
+  if (!currentTermMonths || currentTermMonths <= 0) return null;
+
+  if (newRate >= currentRate) return { error: 'rate_not_lower' };
+
+  const currentPI = calcMonthlyPI(currentBalance, currentRate, currentTermMonths / 12);
+  const newPI     = calcMonthlyPI(currentBalance, newRate, newTermYears);
+  const monthlySavings = currentPI - newPI;
+
+  if (monthlySavings <= 0) return { error: 'no_savings' };
+
+  const breakEvenMonths = costs > 0 ? Math.ceil(costs / monthlySavings) : 0;
+
+  let beMonth = CURRENT_MONTH + breakEvenMonths;
+  let beYear  = CURRENT_YEAR + Math.floor((beMonth - 1) / 12);
+  beMonth     = ((beMonth - 1) % 12) + 1;
+
+  let curInterest = 0, bal1 = currentBalance, r1 = currentRate / 100 / 12;
+  for (let i = 0; i < currentTermMonths && bal1 > 0.005; i++) {
+    const int = bal1 * r1;
+    bal1 = Math.max(bal1 - (currentPI - int), 0);
+    curInterest += int;
+  }
+
+  const n2 = newTermYears * 12;
+  let newInterest = 0, bal2 = currentBalance, r2 = newRate / 100 / 12;
+  for (let i = 0; i < n2 && bal2 > 0.005; i++) {
+    const int = bal2 * r2;
+    bal2 = Math.max(bal2 - (newPI - int), 0);
+    newInterest += int;
+  }
+
+  const addMonths = m => {
+    const total = CURRENT_MONTH + m - 1;
+    return { year: CURRENT_YEAR + Math.floor(total / 12), month: total % 12 + 1 };
+  };
+
+  const netSavings  = Math.round((curInterest - newInterest) - costs);
+  const chartMonths = Math.max(currentTermMonths, n2);
+  const cumulativeSavings = [];
+  for (let i = 1; i <= chartMonths; i++) {
+    cumulativeSavings.push(Math.round(-costs + i * monthlySavings));
+  }
+
+  return {
+    currentPI: Math.round(currentPI * 100) / 100,
+    newPI:     Math.round(newPI * 100) / 100,
+    monthlySavings: Math.round(monthlySavings * 100) / 100,
+    breakEvenMonths,
+    breakEvenDate: { year: beYear, month: beMonth },
+    currentInterest:     Math.round(curInterest),
+    newInterest:         Math.round(newInterest),
+    currentPayoffDate:   addMonths(currentTermMonths),
+    newPayoffDate:       addMonths(n2),
+    netSavings,
+    cumulativeSavings,
+    currentLifetimeCost: Math.round(currentBalance + curInterest),
+    newLifetimeCost:     Math.round(currentBalance + newInterest + costs),
+    chartMonths,
+  };
+}
+
 // ─── Invest vs. Pay Down ─────────────────────────────────────
 function renderInvestSection() {
   const section   = qs('#invest-section');
