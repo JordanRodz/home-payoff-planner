@@ -292,6 +292,102 @@
       </div>
     </section>
 
+    <!-- ══════════════════════════════════════════════════════════
+         TAB 5 — REFI
+    ══════════════════════════════════════════════════════════ -->
+    <section class="tab-panel" id="tab-refi" role="tabpanel" aria-labelledby="tab-btn-refi" hidden>
+
+      <!-- Scenario loader -->
+      <div class="section-header">
+        <h2 class="section-title">Current Loan</h2>
+        <p class="section-desc">Load from a scenario or enter values manually</p>
+      </div>
+      <div class="card">
+        <div class="refi-scenario-loader" id="refi-scenario-loader">
+          <!-- JS renders scenario toggle buttons here -->
+        </div>
+        <div class="field">
+          <label class="field-label">Remaining Balance</label>
+          <div class="input-prefix-wrap">
+            <span class="input-prefix">$</span>
+            <input type="text" id="refi-current-balance" inputmode="numeric" placeholder="0"
+                   class="input-field" autocomplete="off" aria-label="Remaining loan balance">
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label">Remaining Term</label>
+          <div class="date-picker-row">
+            <select id="refi-term-years" class="select-field" aria-label="Remaining term years">
+              <!-- JS populates -->
+            </select>
+            <select id="refi-term-months" class="select-field" aria-label="Remaining term extra months">
+              <option value="0">0 mo</option>
+              <option value="1">1 mo</option>
+              <option value="2">2 mo</option>
+              <option value="3">3 mo</option>
+              <option value="4">4 mo</option>
+              <option value="5">5 mo</option>
+              <option value="6">6 mo</option>
+              <option value="7">7 mo</option>
+              <option value="8">8 mo</option>
+              <option value="9">9 mo</option>
+              <option value="10">10 mo</option>
+              <option value="11">11 mo</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label">Current Interest Rate</label>
+          <div class="input-suffix-wrap">
+            <input type="text" id="refi-current-rate" inputmode="decimal" placeholder="6.75"
+                   class="input-field" autocomplete="off" aria-label="Current interest rate">
+            <span class="input-suffix">%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-header" style="margin-top:24px">
+        <h2 class="section-title">New Loan</h2>
+      </div>
+      <div class="card">
+        <div class="field">
+          <label class="field-label">New Interest Rate</label>
+          <div class="input-suffix-wrap">
+            <input type="text" id="refi-new-rate" inputmode="decimal" placeholder="5.75"
+                   class="input-field" autocomplete="off" aria-label="New interest rate">
+            <span class="input-suffix">%</span>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label">New Loan Term</label>
+          <div class="toggle-group" id="refi-term-toggle" role="group" aria-label="New loan term">
+            <button class="toggle-btn" data-refi-term="10" type="button">10yr</button>
+            <button class="toggle-btn" data-refi-term="15" type="button">15yr</button>
+            <button class="toggle-btn" data-refi-term="20" type="button">20yr</button>
+            <button class="toggle-btn active" data-refi-term="30" type="button">30yr</button>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label">Closing Costs <span class="field-optional">optional</span></label>
+          <div class="input-prefix-wrap">
+            <span class="input-prefix">$</span>
+            <input type="text" id="refi-closing-costs" inputmode="numeric" placeholder="0"
+                   class="input-field" autocomplete="off" aria-label="Closing costs">
+          </div>
+          <div class="field-hint">Typically 2–5% of loan amount</div>
+        </div>
+      </div>
+
+      <!-- Outputs — JS renders here -->
+      <div id="refi-outputs"></div>
+
+      <!-- Cumulative savings chart -->
+      <div class="card chart-card" id="refi-chart-card" hidden>
+        <canvas id="refi-chart" aria-label="Chart showing cumulative savings from refinancing over time"></canvas>
+      </div>
+
+    </section>
+
   </main>
 
   <!-- ── Bottom Tab Bar ─────────────────────────────────────────── -->
@@ -345,6 +441,19 @@
         </svg>
       </span>
       <span class="tab-label">Compare</span>
+    </button>
+
+    <button class="tab-item" id="tab-btn-refi" data-tab="refi"
+            role="tab" aria-selected="false" aria-controls="tab-refi">
+      <span class="tab-icon" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="1 4 1 10 7 10"/>
+          <polyline points="23 20 23 14 17 14"/>
+          <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10M23 14l-4.64 4.36A9 9 0 0 1 3.51 15"/>
+        </svg>
+      </span>
+      <span class="tab-label">Refi</span>
     </button>
 
   </nav>
