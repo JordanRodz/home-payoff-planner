@@ -327,6 +327,7 @@ function saveState() {
         compare:       state.compare,
         activeTab:     state.activeTab,
         csvScenario:   state.csvScenario,
+        refi:          state.refi,
       }));
     } catch (_) {}
   }, 300);
@@ -343,6 +344,7 @@ function loadState() {
     if (s.compare)       Object.assign(state.compare, s.compare);
     if (s.activeTab)     state.activeTab    = s.activeTab;
     if (s.csvScenario != null) state.csvScenario = s.csvScenario;
+    if (s.refi) Object.assign(state.refi, s.refi);
   } catch (_) {}
 }
 
