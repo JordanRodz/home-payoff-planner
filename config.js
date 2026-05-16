@@ -17,6 +17,7 @@ const CONFIG = {
     pmiRemovalLTV:      80,       // percent — PMI removed when equity reaches this level
     householdIncome:    120000,   // annual dollars
     currentAge:         22,       // years
+    investReturnRate:   7,        // percent — default assumed annual investment return
   },
 
   // ─── DTI Thresholds ──────────────────────────────────────────────────────

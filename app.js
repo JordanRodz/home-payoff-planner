@@ -3,6 +3,8 @@
 // ─── Chart instances ─────────────────────────────────────────
 let amortChart  = null;
 let payoffChart = null;
+let investChart = null;
+let refiChart   = null;
 let saveTimer   = null;
 
 const NOW           = new Date();
@@ -32,11 +34,12 @@ const state = {
   scenarioCount: 1,
   scenarios:     [defaultScenario(), defaultScenario(), defaultScenario()],
   payoff: {
-    activeScenario:  0,
-    biweekly:        false,
-    extraPrincipal:  0,
-    lumpSums:        [],
-    lumpSumCounter:  0,
+    activeScenario:   0,
+    biweekly:         false,
+    extraPrincipal:   0,
+    lumpSums:         [],
+    lumpSumCounter:   0,
+    investReturnRate: CONFIG.defaults.investReturnRate,
   },
   compare: {
     option:           'all',
@@ -44,6 +47,15 @@ const state = {
   },
   activeTab:    'calculator',
   csvScenario:  0,
+  refi: {
+    sourceScenario:    null,
+    currentBalance:    0,
+    currentTermMonths: 360,
+    currentRate:       0,
+    newRate:           0,
+    newTermYears:      30,
+    closingCosts:      0,
+  },
 };
 
 // ─── Formatting helpers ──────────────────────────────────────
