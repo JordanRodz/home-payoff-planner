@@ -245,6 +245,67 @@ function calcEquityMilestones(schedule, homePrice) {
   return result;
 }
 
+function calcInvestVsPayDown(sc, payoff, returnRate) {
+  const loan = calcLoanAmount(sc);
+  if (!loan || !sc.interestRate) return null;
+
+  const r  = returnRate / 100 / 12;
+  const pi = calcMonthlyPI(loan, sc.interestRate, sc.loanTerm);
+  const biweeklyExtra = payoff.biweekly ? pi / 12 : 0;
+  const monthlyExtra  = (payoff.extraPrincipal || 0) + biweeklyExtra;
+
+  const { schedule: stdSched } = calcAmortization(sc);
+  const accelSched = calcAcceleratedAmortization(sc, payoff);
+  const totalMonths = stdSched.length;
+
+  const lumpLookup = {};
+  (payoff.lumpSums || []).filter(l => l.amount > 0).forEach(l => {
+    const key = l.year + '-' + l.month;
+    lumpLookup[key] = (lumpLookup[key] || 0) + l.amount;
+  });
+
+  let portfolio = 0;
+  const investData  = [];
+  const paydownData = [];
+
+  for (let i = 0; i < totalMonths; i++) {
+    const { year, month } = stdSched[i];
+
+    const lk = year + '-' + month;
+    if (lumpLookup[lk]) portfolio += lumpLookup[lk];
+
+    portfolio = portfolio * (1 + r) + monthlyExtra;
+
+    const accelInterest = i < accelSched.length
+      ? accelSched[i].cumInterest
+      : accelSched[accelSched.length - 1].cumInterest;
+    const intSaved = stdSched[i].cumInterest - accelInterest;
+
+    investData.push(Math.round(portfolio));
+    paydownData.push(Math.round(intSaved));
+  }
+
+  let breakEvenMonth = null;
+  for (let i = 0; i < totalMonths; i++) {
+    if (investData[i] >= paydownData[i]) { breakEvenMonth = i; break; }
+  }
+
+  const earlyPayoffMonth = Math.min(accelSched.length - 1, totalMonths - 1);
+  return {
+    investData,
+    paydownData,
+    labels: stdSched.map(e => fmtDate(e.year, e.month)),
+    earlyPayoffMonth,
+    earlyPayoffInvest: investData[earlyPayoffMonth],
+    earlyPayoffSaved:  paydownData[earlyPayoffMonth],
+    termEndInvest: investData[totalMonths - 1],
+    termEndSaved:  paydownData[totalMonths - 1],
+    breakEvenMonth,
+    accelMonths: accelSched.length,
+    termMonths:  totalMonths,
+  };
+}
+
 function calcRateSensitivity(sc) {
   const loan = calcLoanAmount(sc);
   return CONFIG.rateSensitivityOffsets.map(offset => ({
