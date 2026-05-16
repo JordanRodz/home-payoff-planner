@@ -1135,3 +1135,70 @@ input[type="number"] { -moz-appearance: textfield; }
 @media (min-width: 1024px) {
   .app-header { padding-left: 32px; padding-right: 32px; }
 }
+
+/* ── Invest vs. Pay Down section ─────────────────────────── */
+.invest-rate-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  gap: 12px;
+}
+
+.invest-rate-wrap {
+  width: 100px;
+  flex-shrink: 0;
+}
+
+.invest-rate-field {
+  width: 100%;
+}
+
+.invest-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.invest-stat-group {
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.invest-stat-period {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748B;
+  margin-bottom: 10px;
+}
+
+.invest-stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 0;
+  font-size: 0.9rem;
+  color: #374151;
+}
+
+.invest-stat-val {
+  font-weight: 700;
+}
+
+.invest-stat-val.navy  { color: #1B3A5C; }
+.invest-stat-val.green { color: #059669; }
+
+.invest-verdict {
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 12px 14px;
+  border-radius: 10px;
+  line-height: 1.4;
+}
+
+.invest-verdict--invest   { background: rgba(5,150,105,0.08);  color: #065F46; }
+.invest-verdict--paydown  { background: rgba(27,58,92,0.08);   color: #1B3A5C; }

@@ -742,6 +742,7 @@ function renderPayoffTab() {
   updateBiweeklyExtra();
   renderPayoffOutputs();
   renderPayoffChart();
+  renderInvestSection();
 }
 
 function updateBiweeklyExtra() {
@@ -1170,17 +1171,17 @@ function renderLumpSumList() {
     row.dataset.lumpId = lump.id;
     const amtEl = row.querySelector('.lump-amount');
     amtEl.value = lump.amount > 0 ? Math.round(lump.amount).toLocaleString('en-US') : '';
-    amtEl.addEventListener('input', () => { autoFormatDollar(amtEl); lump.amount = parse$(amtEl.value); renderPayoffOutputs(); renderPayoffChart(); saveState(); });
+    amtEl.addEventListener('input', () => { autoFormatDollar(amtEl); lump.amount = parse$(amtEl.value); renderPayoffOutputs(); renderPayoffChart(); renderInvestSection(); saveState(); });
     const monthEl = row.querySelector('.lump-month');
     monthEl.value = lump.month;
-    monthEl.addEventListener('change', () => { lump.month = parseInt(monthEl.value); renderPayoffOutputs(); renderPayoffChart(); saveState(); });
+    monthEl.addEventListener('change', () => { lump.month = parseInt(monthEl.value); renderPayoffOutputs(); renderPayoffChart(); renderInvestSection(); saveState(); });
     const yearEl = row.querySelector('.lump-year');
     populateYearSelect(yearEl, CURRENT_YEAR, CURRENT_YEAR + 50);
     yearEl.value = lump.year;
-    yearEl.addEventListener('change', () => { lump.year = parseInt(yearEl.value); renderPayoffOutputs(); renderPayoffChart(); saveState(); });
+    yearEl.addEventListener('change', () => { lump.year = parseInt(yearEl.value); renderPayoffOutputs(); renderPayoffChart(); renderInvestSection(); saveState(); });
     row.querySelector('.remove-lump').addEventListener('click', () => {
       state.payoff.lumpSums = state.payoff.lumpSums.filter(l => l.id !== lump.id);
-      renderLumpSumList(); renderPayoffOutputs(); renderPayoffChart(); saveState();
+      renderLumpSumList(); renderPayoffOutputs(); renderPayoffChart(); renderInvestSection(); saveState();
     });
     list.appendChild(clone);
   });
@@ -1249,25 +1250,25 @@ function init() {
   qs('#option-a-toggle').addEventListener('change', function () {
     state.payoff.biweekly  = this.checked;
     qs('#option-a-detail').hidden = !this.checked;
-    updateBiweeklyExtra(); renderPayoffOutputs(); renderPayoffChart(); saveState();
+    updateBiweeklyExtra(); renderPayoffOutputs(); renderPayoffChart(); renderInvestSection(); saveState();
   });
 
   // Payoff option B — extra principal
   qs('#option-b-toggle').addEventListener('change', function () {
     qs('#option-b-detail').hidden = !this.checked;
     if (!this.checked) { state.payoff.extraPrincipal = 0; qs('#extra-principal-input').value = ''; }
-    renderPayoffOutputs(); renderPayoffChart(); saveState();
+    renderPayoffOutputs(); renderPayoffChart(); renderInvestSection(); saveState();
   });
   qs('#extra-principal-input').addEventListener('input', function () {
     autoFormatDollar(this); state.payoff.extraPrincipal = parse$(this.value);
-    renderPayoffOutputs(); renderPayoffChart(); saveState();
+    renderPayoffOutputs(); renderPayoffChart(); renderInvestSection(); saveState();
   });
 
   // Payoff option C — lump sums
   qs('#option-c-toggle').addEventListener('change', function () {
     qs('#option-c-detail').hidden = !this.checked;
     if (!this.checked) { state.payoff.lumpSums = []; qs('#lump-sum-list').innerHTML = ''; }
-    renderPayoffOutputs(); renderPayoffChart(); saveState();
+    renderPayoffOutputs(); renderPayoffChart(); renderInvestSection(); saveState();
   });
   qs('#add-lump-sum-btn').addEventListener('click', () => {
     state.payoff.lumpSumCounter++;
