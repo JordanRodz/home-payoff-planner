@@ -1207,6 +1207,138 @@ function renderComparePrepayment() {
   }
 }
 
+// ─── Refi tab ─────────────────────────────────────────────────
+function renderRefiTab() {
+  renderRefiScenarioLoader();
+  setRefiInputsFromState();
+  renderRefiOutputs();
+}
+
+function renderRefiScenarioLoader() {
+  const loader = qs('#refi-scenario-loader');
+  if (!loader) return;
+  loader.innerHTML = '<span class="refi-loader-label">Load from:</span>';
+  const grp = document.createElement('div');
+  grp.className = 'toggle-group';
+
+  const manualBtn = document.createElement('button');
+  manualBtn.className = 'toggle-btn' + (state.refi.sourceScenario === null ? ' active' : '');
+  manualBtn.type = 'button';
+  manualBtn.textContent = 'Manual';
+  manualBtn.addEventListener('click', () => {
+    state.refi.sourceScenario = null;
+    qsa('button', grp).forEach((b, bi) => b.classList.toggle('active', bi === 0));
+    saveState();
+  });
+  grp.appendChild(manualBtn);
+
+  for (let i = 0; i < state.scenarioCount; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'toggle-btn' + (state.refi.sourceScenario === i ? ' active' : '');
+    btn.type = 'button';
+    btn.textContent = 'Scenario ' + CONFIG.scenarioLabels[i];
+    btn.addEventListener('click', () => {
+      state.refi.sourceScenario = i;
+      qsa('button', grp).forEach((b, bi) => b.classList.toggle('active', bi === i + 1));
+      const sc = state.scenarios[i];
+      const { balance, remainingMonths } = calcRemainingBalanceAtToday(sc);
+      state.refi.currentBalance    = balance;
+      state.refi.currentRate       = sc.interestRate;
+      state.refi.currentTermMonths = remainingMonths;
+      setRefiInputsFromState();
+      renderRefiOutputs();
+      saveState();
+    });
+    grp.appendChild(btn);
+  }
+  loader.appendChild(grp);
+}
+
+function setRefiInputsFromState() {
+  const refi = state.refi;
+
+  const balEl = qs('#refi-current-balance');
+  if (balEl) balEl.value = refi.currentBalance > 0 ? Math.round(refi.currentBalance).toLocaleString('en-US') : '';
+
+  const termYearsSel = qs('#refi-term-years');
+  const termMoSel    = qs('#refi-term-months');
+  if (termYearsSel && !termYearsSel.options.length) {
+    for (let y = 0; y <= 30; y++) {
+      const o = document.createElement('option');
+      o.value = y; o.textContent = y + ' yr' + (y !== 1 ? 's' : '');
+      termYearsSel.appendChild(o);
+    }
+  }
+  if (termYearsSel) {
+    termYearsSel.value = Math.floor(refi.currentTermMonths / 12);
+    if (termMoSel) termMoSel.value = refi.currentTermMonths % 12;
+  }
+
+  const curRateEl = qs('#refi-current-rate');
+  if (curRateEl) curRateEl.value = refi.currentRate > 0 ? refi.currentRate : '';
+
+  const newRateEl = qs('#refi-new-rate');
+  if (newRateEl) newRateEl.value = refi.newRate > 0 ? refi.newRate : '';
+
+  qsa('[data-refi-term]').forEach(btn => {
+    btn.classList.toggle('active', parseInt(btn.dataset.refiTerm) === refi.newTermYears);
+  });
+
+  const ccEl = qs('#refi-closing-costs');
+  if (ccEl) ccEl.value = refi.closingCosts > 0 ? Math.round(refi.closingCosts).toLocaleString('en-US') : '';
+}
+
+function wireRefiEvents() {
+  const onChange = () => { renderRefiOutputs(); saveState(); };
+
+  const balEl = qs('#refi-current-balance');
+  if (balEl) balEl.addEventListener('input', () => {
+    autoFormatDollar(balEl);
+    state.refi.currentBalance = parse$(balEl.value);
+    onChange();
+  });
+
+  const termYearsSel = qs('#refi-term-years');
+  const termMoSel    = qs('#refi-term-months');
+  if (termYearsSel) termYearsSel.addEventListener('change', () => {
+    const mos = termMoSel ? parseInt(termMoSel.value) : 0;
+    state.refi.currentTermMonths = parseInt(termYearsSel.value) * 12 + mos;
+    onChange();
+  });
+  if (termMoSel) termMoSel.addEventListener('change', () => {
+    const yrs = termYearsSel ? parseInt(termYearsSel.value) : 0;
+    state.refi.currentTermMonths = yrs * 12 + parseInt(termMoSel.value);
+    onChange();
+  });
+
+  const curRateEl = qs('#refi-current-rate');
+  if (curRateEl) curRateEl.addEventListener('input', () => {
+    state.refi.currentRate = parseFloat(curRateEl.value) || 0;
+    onChange();
+  });
+
+  const newRateEl = qs('#refi-new-rate');
+  if (newRateEl) newRateEl.addEventListener('input', () => {
+    state.refi.newRate = parseFloat(newRateEl.value) || 0;
+    onChange();
+  });
+
+  qsa('[data-refi-term]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.refi.newTermYears = parseInt(btn.dataset.refiTerm);
+      qsa('[data-refi-term]').forEach(b => b.classList.toggle('active', b === btn));
+      onChange();
+    });
+  });
+
+  const ccEl = qs('#refi-closing-costs');
+  if (ccEl) ccEl.addEventListener('input', () => {
+    autoFormatDollar(ccEl);
+    state.refi.closingCosts = parse$(ccEl.value);
+    onChange();
+  });
+}
+
 // ─── CSV export ───────────────────────────────────────────────
 function exportCSV() {
   const idx  = state.scenarioCount === 1 ? 0 : state.csvScenario;
@@ -1278,6 +1410,7 @@ function updateAll() {
   if (state.activeTab === 'summary') renderSummaryTab();
   else if (state.activeTab === 'payoff')  renderPayoffTab();
   else if (state.activeTab === 'compare') renderCompareTab();
+  else if (state.activeTab === 'refi')    renderRefiTab();
   saveState();
 }
 
@@ -1293,6 +1426,7 @@ function switchTab(name) {
   if (name === 'summary') renderSummaryTab();
   if (name === 'payoff')  renderPayoffTab();
   if (name === 'compare') renderCompareTab();
+  if (name === 'refi')    renderRefiTab();
 }
 
 // ─── Scenario count ───────────────────────────────────────────
@@ -1399,6 +1533,7 @@ function init() {
     renderLumpSumList();
   }
 
+  wireRefiEvents();
   renderScenarios();
   switchTab(state.activeTab || 'calculator');
 }
