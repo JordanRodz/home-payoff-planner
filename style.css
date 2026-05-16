@@ -1202,3 +1202,108 @@ input[type="number"] { -moz-appearance: textfield; }
 
 .invest-verdict--invest   { background: rgba(5,150,105,0.08);  color: #065F46; }
 .invest-verdict--paydown  { background: rgba(27,58,92,0.08);   color: #1B3A5C; }
+
+/* ── 5-tab bar adjustment ────────────────────────────────── */
+@media (max-width: 400px) {
+  .tab-label { font-size: 9px; }
+  .tab-item  { padding: 10px 2px; }
+}
+
+/* ── Refi tab ────────────────────────────────────────────── */
+.refi-scenario-loader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.refi-loader-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #374151;
+  flex-shrink: 0;
+}
+
+.refi-breakeven-card {
+  background: #1B3A5C;
+  color: #fff;
+  border-radius: 14px;
+  padding: 20px;
+  margin-bottom: 16px;
+  text-align: center;
+}
+
+.refi-breakeven-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.75;
+  margin-bottom: 8px;
+}
+
+.refi-breakeven-value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 4px;
+}
+
+.refi-breakeven-sub {
+  font-size: 0.875rem;
+  opacity: 0.85;
+}
+
+.refi-breakeven-card.error {
+  background: #FEF2F2;
+  color: #991B1B;
+}
+
+.refi-breakeven-card.immediate {
+  background: #ECFDF5;
+  color: #065F46;
+}
+
+.refi-compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.refi-compare-table th {
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748B;
+  padding: 8px 0 10px;
+  border-bottom: 2px solid #E2E8F0;
+}
+
+.refi-compare-table th:not(:first-child),
+.refi-compare-table td:not(:first-child) {
+  text-align: right;
+}
+
+.refi-compare-table td {
+  padding: 9px 0;
+  color: #374151;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.refi-compare-table tr.highlight td {
+  font-weight: 700;
+}
+
+.refi-net-savings {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.refi-net-savings.positive { background: rgba(5,150,105,0.08);  color: #065F46; }
+.refi-net-savings.negative { background: rgba(220,38,38,0.08);  color: #991B1B; }
