@@ -868,6 +868,151 @@ function renderPayoffChart() {
   });
 }
 
+// ─── Invest vs. Pay Down ─────────────────────────────────────
+function renderInvestSection() {
+  const section   = qs('#invest-section');
+  const chartCard = qs('#invest-chart-card');
+  if (!section) return;
+
+  const noData = msg => {
+    section.innerHTML = `<div class="card"><div class="payoff-no-data">${msg}</div></div>`;
+    if (chartCard) chartCard.hidden = true;
+    if (investChart) { investChart.destroy(); investChart = null; }
+  };
+
+  if (!anyPrepaymentActive()) {
+    return noData('Enable a prepayment option above to see this comparison.');
+  }
+
+  const sc   = state.scenarios[state.payoff.activeScenario];
+  const loan = calcLoanAmount(sc);
+  if (!loan || !sc.interestRate) {
+    return noData('Enter home price &amp; rate in the Calculator tab first.');
+  }
+
+  const returnRate = state.payoff.investReturnRate || 7;
+  const data = calcInvestVsPayDown(sc, state.payoff, returnRate);
+  if (!data) return noData('Unable to calculate — check your inputs.');
+
+  const earlyDate = data.labels[data.earlyPayoffMonth] || '—';
+  const termLabel = sc.loanTerm + '-year term end';
+  const winning   = data.termEndInvest > data.termEndSaved;
+  const diff      = Math.abs(data.termEndInvest - data.termEndSaved);
+  const verdict   = winning
+    ? `Investing at ${returnRate}% outperforms by ${fmt$(diff)} at ${termLabel}`
+    : `Paying down saves ${fmt$(diff)} more than investing at ${returnRate}% at ${termLabel}`;
+
+  section.innerHTML = `
+    <div class="card">
+      <div class="invest-rate-row">
+        <label class="field-label" for="invest-rate-input">Assumed annual return</label>
+        <div class="input-suffix-wrap invest-rate-wrap">
+          <input type="number" id="invest-rate-input" class="input-field invest-rate-field"
+                 inputmode="numeric" min="1" max="20" value="${returnRate}" autocomplete="off"
+                 aria-label="Assumed annual investment return percentage">
+          <span class="input-suffix">%</span>
+        </div>
+      </div>
+      <div class="invest-stats">
+        <div class="invest-stat-group">
+          <div class="invest-stat-period">At early payoff &mdash; ${earlyDate}</div>
+          <div class="invest-stat-row">
+            <span>Interest saved</span>
+            <span class="invest-stat-val navy">${fmt$(data.earlyPayoffSaved)}</span>
+          </div>
+          <div class="invest-stat-row">
+            <span>Portfolio value</span>
+            <span class="invest-stat-val green">${fmt$(data.earlyPayoffInvest)}</span>
+          </div>
+        </div>
+        <div class="invest-stat-group">
+          <div class="invest-stat-period">At ${termLabel}</div>
+          <div class="invest-stat-row">
+            <span>Interest saved</span>
+            <span class="invest-stat-val navy">${fmt$(data.termEndSaved)}</span>
+          </div>
+          <div class="invest-stat-row">
+            <span>Portfolio value</span>
+            <span class="invest-stat-val green">${fmt$(data.termEndInvest)}</span>
+          </div>
+        </div>
+      </div>
+      <div class="invest-verdict ${winning ? 'invest-verdict--invest' : 'invest-verdict--paydown'}">${verdict}</div>
+    </div>`;
+
+  const rateInput = qs('#invest-rate-input');
+  rateInput.addEventListener('blur', () => {
+    const val = Math.max(1, Math.min(20, Math.round(parseFloat(rateInput.value) || 7)));
+    rateInput.value = val;
+    state.payoff.investReturnRate = val;
+    renderInvestSection();
+    saveState();
+  });
+  rateInput.addEventListener('keydown', e => { if (e.key === 'Enter') rateInput.blur(); });
+
+  if (chartCard) chartCard.hidden = false;
+  renderInvestChart(data);
+}
+
+function renderInvestChart(data) {
+  const canvas = qs('#invest-chart');
+  if (!canvas) return;
+  if (investChart) { investChart.destroy(); investChart = null; }
+  if (!data) return;
+
+  const step = Math.max(1, Math.floor(data.labels.length / 60));
+  const labels = [], iData = [], pData = [];
+  data.labels.forEach((l, i) => {
+    if (i % step !== 0 && i !== data.labels.length - 1) return;
+    labels.push(l);
+    iData.push(data.investData[i]);
+    pData.push(data.paydownData[i]);
+  });
+
+  const breakEvenPlugin = {
+    id: 'investBreakEven',
+    afterDraw(chart) {
+      if (data.breakEvenMonth === null) return;
+      const tickIdx = Math.round(data.breakEvenMonth / step);
+      if (tickIdx >= labels.length) return;
+      const x = chart.scales.x.getPixelForTick(tickIdx);
+      const { top, bottom } = chart.chartArea;
+      const ctx = chart.ctx;
+      ctx.save();
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.lineTo(x, bottom);
+      ctx.stroke();
+      ctx.restore();
+    },
+  };
+
+  const C = CONFIG.colors;
+  investChart = new Chart(canvas, {
+    type: 'line',
+    data: { labels, datasets: [
+      { label: 'Portfolio (invest)',        data: iData, borderColor: C.accelLine,    backgroundColor: 'rgba(5,150,105,0.06)',  borderWidth: 2.5, pointRadius: 0, fill: true, tension: 0.3 },
+      { label: 'Interest Saved (pay down)', data: pData, borderColor: C.principalLine, backgroundColor: 'rgba(27,58,92,0.06)', borderWidth: 2,   pointRadius: 0, fill: true, tension: 0.3 },
+    ]},
+    plugins: [breakEvenPlugin],
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 12 }, color: C.chartText } },
+        tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${fmt$(ctx.raw)}` } },
+      },
+      scales: {
+        x: { ticks: { color: C.chartText, font: { size: 11 }, maxTicksLimit: 8 }, grid: { color: C.chartGrid } },
+        y: { min: 0, ticks: { color: C.chartText, font: { size: 11 }, callback: v => '$' + (v/1000).toFixed(0) + 'k' }, grid: { color: C.chartGrid } },
+      },
+    },
+  });
+}
+
 // ─── Compare tab ─────────────────────────────────────────────
 function renderCompareTab() {
   const empty   = qs('#compare-empty-state');
