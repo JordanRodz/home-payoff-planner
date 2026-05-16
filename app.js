@@ -1521,6 +1521,69 @@ function exportCSV() {
   URL.revokeObjectURL(url);
 }
 
+// ─── URL state sharing ────────────────────────────────────────
+function showShareToast() {
+  const toast = qs('#share-toast');
+  if (!toast) return;
+  clearTimeout(showShareToast._t);
+  toast.hidden = false;
+  showShareToast._t = setTimeout(() => { toast.hidden = true; }, 2500);
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  try { document.execCommand('copy'); } catch (_) {}
+  document.body.removeChild(ta);
+}
+
+function encodeStateToURL() {
+  try {
+    const snapshot = {
+      scenarioCount: state.scenarioCount,
+      scenarios:     state.scenarios,
+      payoff:        state.payoff,
+      compare:       state.compare,
+      activeTab:     state.activeTab,
+      refi:          state.refi,
+    };
+    const encoded = btoa(encodeURIComponent(JSON.stringify(snapshot)));
+    const hash    = '#s=' + encoded;
+    const url     = location.origin + location.pathname + hash;
+    history.replaceState(null, '', hash);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).catch(() => fallbackCopy(url));
+    } else {
+      fallbackCopy(url);
+    }
+    showShareToast();
+  } catch (_) {}
+}
+
+function decodeStateFromURL() {
+  const hash = window.location.hash;
+  if (!hash.startsWith('#s=')) return false;
+  try {
+    const encoded = hash.slice(3);
+    const s = JSON.parse(decodeURIComponent(atob(encoded)));
+    if (!s.scenarioCount || !Array.isArray(s.scenarios) || !s.payoff) return false;
+    state.scenarioCount = s.scenarioCount;
+    s.scenarios.forEach((sc, i) => { if (state.scenarios[i]) Object.assign(state.scenarios[i], sc); });
+    Object.assign(state.payoff, s.payoff);
+    if (s.compare) Object.assign(state.compare, s.compare);
+    if (s.activeTab) state.activeTab = s.activeTab;
+    if (s.refi && state.refi) Object.assign(state.refi, s.refi);
+    history.replaceState(null, '', location.pathname);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 // ─── Tooltip ─────────────────────────────────────────────────
 function showTooltip(trigger) {
   const tip  = qs('#tooltip');
@@ -1613,6 +1676,7 @@ function setScenarioCount(count) {
 // ─── Init ─────────────────────────────────────────────────────
 function init() {
   loadState();
+  decodeStateFromURL();
   document.body.dataset.scenarioCount = state.scenarioCount;
 
   // Scenario count toggle
@@ -1694,6 +1758,7 @@ function init() {
     renderLumpSumList();
   }
 
+  qs('#share-btn').addEventListener('click', encodeStateToURL);
   wireRefiEvents();
   renderScenarios();
   switchTab(state.activeTab || 'calculator');
